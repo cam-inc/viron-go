@@ -204,12 +204,12 @@ func (a *Auth) VerifyAccessToken(r *http.Request, clientID string, userID string
 		switch ssoToken.Provider {
 		// SSO認証プロバイダーがcustom場合はOIDCトークンを検証
 		case constant.AUTH_SSO_IDPROVIDER_CUSTOM:
-			if a.authOIDCConfig.ClientID == clientID {
+			if a.isOIDCClientID(clientID) {
 				return a.authOIDC.verifyAccessToken(r, userID, *ssoToken)
 			}
 		// SSO認証プロバイダーがgoogleの場合はGoogleOAuth2トークンを検証
 		case constant.AUTH_SSO_IDPROVIDER_GOOGLE:
-			if a.authGoogleOAuth2Config.ClientID == clientID {
+			if a.isGoogleOAuth2ClientID(clientID) {
 				return a.authGoogleOAuth2.verifyAccessToken(r, userID, *ssoToken)
 			}
 		}

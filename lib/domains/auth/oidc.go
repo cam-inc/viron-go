@@ -94,9 +94,12 @@ func (ao *AuthOIDC) verifyAccessToken(r *http.Request, userID string, ssoToken d
 	idToken, errVerify := verifier.Verify(ctx, ssoToken.IdToken)
 	if errVerify == nil {
 		// リフレッシュトークンがない場合はIDトークンの有効期限だけで判定
-		if ssoToken.RefreshToken == nil && idToken.Expiry.Before(time.Now()) {
-			log.Error("IDToken is expired.")
-			return false
+		if ssoToken.RefreshToken == nil {
+			if idToken.Expiry.Before(time.Now()) {
+				log.Error("IDToken is expired.")
+				return false
+			}
+			return true
 		}
 		// リフレッシュが必要なければtrueを返す
 		if !ao.isAccessTokenRefresh(idToken.Expiry) {
@@ -122,7 +125,7 @@ func (ao *AuthOIDC) verifyAccessToken(r *http.Request, userID string, ssoToken d
 	}
 	newToken, errRefreshToken := ao.oidcOAuth2Provider.TokenSource(ctx, token).Token()
 	if errRefreshToken != nil {
-		log.Errorf("TokenSource failed -> %v", err)
+		log.Errorf("TokenSource failed -> %v", errRefreshToken)
 		return false
 	}
 
@@ -296,8 +299,9 @@ func (ao *AuthOIDC) signin(r *http.Request, code string, state string, codeVerif
 
 		// 管理者ユーザー存在する場合はviewerユーザー作成
 		if user == nil {
-			if user, ssoToken, err = createViewer(ctx, userPayload, ssoToken, constant.AUTH_TYPE_OIDC); err != nil {
-				log.Errorf("create admin user(viewer) failed err:%v, user:%v ssoToken", err, user, ssoToken)
+			if user, _, err = createViewer(ctx, userPayload, ssoToken, constant.AUTH_TYPE_OIDC); err != nil {
+				log.Errorf("create admin user(viewer) failed err:%v", err)
+				return "", errors.SigninFailed
 			}
 		}
 	} else {
