@@ -98,6 +98,48 @@ func TestParseSort(t *testing.T) {
 	})
 }
 
+func TestParseSorts(t *testing.T) {
+	sorts := parseSorts([]string{
+		"createdAt:desc",
+		"request_method:asc",
+		"id",
+		"created at:asc",
+		"created-at:desc",
+		"1id:asc",
+		"users.id:asc",
+		":asc",
+		"",
+	})
+	assert.Equal(t, Sorts{
+		{Key: "createdAt", Order: Desc},
+		{Key: "request_method", Order: Asc},
+		{Key: "id"},
+	}, sorts)
+}
+
+func TestSorts_SQL(t *testing.T) {
+	assert.Nil(t, Sorts{}.SQL())
+	assert.Nil(t, Sorts{{Key: "created at", Order: Asc}}.SQL())
+
+	assert.Equal(t, qm.OrderBy("id desc, createdAt asc"), Sorts{
+		{Key: "id", Order: Desc},
+		{Key: "created-at", Order: Asc},
+		{Key: "createdAt", Order: Asc},
+	}.SQL())
+}
+
+func TestPaginateMySQL_InvalidSort(t *testing.T) {
+	pager := &Pager{
+		Limit: 10,
+		Sort:  Sorts{{Key: "created at", Order: Asc}},
+	}
+
+	assert.ElementsMatch(t, pager.PaginateMySQL(), []qm.QueryMod{
+		qm.Limit(10),
+		qm.Offset(0),
+	})
+}
+
 func TestParseOrder(t *testing.T) {
 	assert.Equal(t, parseOrder(""), Asc)
 }
