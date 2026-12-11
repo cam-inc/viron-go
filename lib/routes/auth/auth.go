@@ -244,12 +244,8 @@ func (a *authInstance) OidcCallback(w http.ResponseWriter, r *http.Request) {
 
 func (a *authInstance) Signout(w http.ResponseWriter, r *http.Request) {
 	token, _ := helpers.GetCookieToken(r)
-	if token == "" {
-		helpers.Send(w, http.StatusNoContent, nil)
-	}
-
-	if !auth.SignOut(r.Context(), token) {
-		logging.GetDefaultLogger().Warn("signount failed.")
+	if token != "" && !auth.SignOut(r.Context(), token) {
+		logging.GetDefaultLogger().Warn("signout failed.")
 	}
 
 	http.SetCookie(w, helpers.GenCookie(constant.COOKIE_KEY_VIRON_AUTHORIZATION, "", &http.Cookie{

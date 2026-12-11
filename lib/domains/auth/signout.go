@@ -14,6 +14,19 @@ func SignOut(ctx context.Context, token string) bool {
 		return false
 	}
 
+	// 署名と有効期限が正しいトークンだけを無効化の対象にする
+	if jwt == nil {
+		return false
+	}
+	if _, err := VerifyToken(token); err != nil {
+		return false
+	}
+
+	// 無効化済みのトークンは登録しなおさない
+	if IsSignedOut(ctx, token) {
+		return true
+	}
+
 	repo := container.GetRevokedTokensRepository()
 	revokedToken := &repositories.RevokedTokenEntity{
 		Token:     token,
