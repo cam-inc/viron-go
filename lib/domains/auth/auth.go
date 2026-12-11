@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sync"
 
 	"github.com/cam-inc/viron-go/lib/configs"
 	"github.com/cam-inc/viron-go/lib/constant"
@@ -17,6 +18,9 @@ import (
 
 var (
 	log logging.Logger
+
+	// 初期管理者ユーザーの作成をプロセス内で直列に実行する
+	firstAdminUserMu sync.Mutex
 )
 
 // OIDCProviderFactory は OIDC のプロバイダーを作成するためのインターフェース
@@ -216,11 +220,36 @@ func (a *Auth) VerifyAccessToken(r *http.Request, clientID string, userID string
 }
 
 // 以下 パッケージ関数
-func createFirstAdminUser(ctx context.Context, user *domains.AdminUser, ssoToken *domains.AdminUserSSOToken, authType string) (*domains.AdminUser, *domains.AdminUserSSOToken, error) {
+func createFirstAdminUser(ctx context.Context, payload *domains.AdminUser, ssoToken *domains.AdminUserSSOToken, authType string) (*domains.AdminUser, *domains.AdminUserSSOToken, error) {
+	firstAdminUserMu.Lock()
+	defer firstAdminUserMu.Unlock()
+
 	if domains.CountAdminUser(ctx) != 0 {
 		return nil, ssoToken, nil
 	}
-	return createAdminUser(ctx, user, ssoToken, authType, constant.ADMIN_ROLE_SUPER)
+
+	user, err := domains.CreateAdminUser(ctx, payload, authType)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// 同時に複数のユーザーが作成された場合は最初に作成されたユーザーのみを初期管理者とする
+	oldest := domains.FindOldestAdminUser(ctx)
+	if oldest == nil {
+		if err := domains.RemoveAdminUserById(ctx, user.ID); err != nil {
+			return nil, nil, err
+		}
+		return nil, nil, fmt.Errorf("find oldest admin user failed")
+	}
+	if oldest.ID != user.ID {
+		log.Info("skip create first admin user. another admin user was created first.")
+		if err := domains.RemoveAdminUserById(ctx, user.ID); err != nil {
+			return nil, nil, err
+		}
+		return nil, ssoToken, nil
+	}
+
+	return setupAdminUser(ctx, user, ssoToken, authType, constant.ADMIN_ROLE_SUPER)
 }
 
 func createViewer(ctx context.Context, user *domains.AdminUser, ssoToken *domains.AdminUserSSOToken, authType string) (*domains.AdminUser, *domains.AdminUserSSOToken, error) {
@@ -232,6 +261,12 @@ func createAdminUser(ctx context.Context, payload *domains.AdminUser, ssoToken *
 	if err != nil {
 		return nil, nil, err
 	}
+	return setupAdminUser(ctx, user, ssoToken, authType, roleID)
+}
+
+// 作成済みのユーザーにSSOトークンとロールを設定する
+func setupAdminUser(ctx context.Context, user *domains.AdminUser, ssoToken *domains.AdminUserSSOToken, authType string, roleID string) (*domains.AdminUser, *domains.AdminUserSSOToken, error) {
+	var err *errors.VironError
 	if authType == constant.AUTH_TYPE_OIDC {
 		ssoToken.UserID = user.ID
 		ssoToken, err = domains.CreateAdminUserSSOToken(ctx, ssoToken, authType)

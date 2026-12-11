@@ -79,3 +79,26 @@ func TestAdminUserEntity_ToBSONSet(t *testing.T) {
 	}
 	assert.Equal(t, b, e)
 }
+
+func TestAdminUserConditions_OldestFirst(t *testing.T) {
+	t.Run("MySQL", func(t *testing.T) {
+		c := &AdminUserConditions{OldestFirst: true, Paginate: &Paginate{Size: 1, Page: 1}}
+		assert.Equal(t, []qm.QueryMod{qm.OrderBy("createdAt asc, id asc")}, c.ConvertConditionMySQL())
+	})
+
+	t.Run("MongoDB", func(t *testing.T) {
+		c := &AdminUserConditions{OldestFirst: true, Paginate: &Paginate{Size: 1, Page: 1}}
+		conditions := c.ConvertConditionMongoDB()
+		assert.Equal(t, bson.D{
+			{Key: "createdAt", Value: 1},
+			{Key: "_id", Value: 1},
+		}, conditions.FindOptions.Sort)
+		assert.Equal(t, int64(1), *conditions.FindOptions.Limit)
+	})
+
+	t.Run("指定しない場合は並び替えない", func(t *testing.T) {
+		c := &AdminUserConditions{Paginate: &Paginate{Size: 1, Page: 1}}
+		assert.Empty(t, c.ConvertConditionMySQL())
+		assert.Nil(t, c.ConvertConditionMongoDB().FindOptions.Sort)
+	})
+}

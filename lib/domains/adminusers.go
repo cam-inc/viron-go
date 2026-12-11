@@ -148,6 +148,20 @@ func FindByID(ctx context.Context, userID string) *AdminUser {
 	return findOne(ctx, conditions)
 }
 
+// FindOldestAdminUser 最も古く作成されたユーザーを1件取得
+func FindOldestAdminUser(ctx context.Context) *AdminUser {
+
+	conditions := &repositories.AdminUserConditions{
+		OldestFirst: true,
+		Paginate: &repositories.Paginate{
+			Size: 1,
+			Page: 1,
+		},
+	}
+
+	return findOne(ctx, conditions)
+}
+
 // ListAdminUser 一覧取得
 func ListAdminUser(ctx context.Context, opts *AdminUserConditions) (*AdminUsersWithPager, error) {
 
