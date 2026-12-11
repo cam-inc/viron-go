@@ -1,7 +1,6 @@
 package mysql
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/cam-inc/viron-go/lib/repositories"
@@ -18,16 +17,5 @@ func GetOrderBy(sort []string) qm.QueryMod {
 }
 
 func GenOrderBy(sort []repositories.Sort) qm.QueryMod {
-	if len(sort) > 0 {
-		var clause string
-		for i, s := range sort {
-			if i == 0 {
-				clause = s.SQL()
-			} else {
-				clause = fmt.Sprintf("%s, %s", clause, s.SQL())
-			}
-		}
-		return qm.OrderBy(clause)
-	}
-	return nil
+	return repositories.Sorts(sort).SQL()
 }

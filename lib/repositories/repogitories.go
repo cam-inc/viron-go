@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -68,6 +69,9 @@ const (
 	Desc
 )
 
+// ソートのキーは ORDER BY 句にそのまま埋め込まれるため、カラム名として使える文字だけを受け付ける
+var sortKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 func (pg *Paginate) ConvertPager() *Pager {
 	p := getPager(pg.Size, pg.Page)
 	p.Sort = parseSorts(pg.Sort)
@@ -88,8 +92,8 @@ func (p *Pager) PaginateMongo() *options.FindOptions {
 
 func (p *Pager) PaginateMySQL() []qm.QueryMod {
 	conditions := []qm.QueryMod{}
-	if len(p.Sort) > 0 {
-		conditions = append(conditions, p.Sort.SQL())
+	if orderBy := p.Sort.SQL(); orderBy != nil {
+		conditions = append(conditions, orderBy)
 	}
 
 	conditions = append(conditions, qm.Limit(p.Limit))
@@ -114,7 +118,9 @@ func getPager(size int, page int) *Pager {
 func parseSorts(v []string) Sorts {
 	sort := Sorts{}
 	for _, s := range v {
-		sort = append(sort, parseSort(s))
+		if parsed := parseSort(s); parsed.isValid() {
+			sort = append(sort, parsed)
+		}
 	}
 	return sort
 }
@@ -151,6 +157,10 @@ func (o Order) String() string {
 	return "asc"
 }
 
+func (s Sort) isValid() bool {
+	return sortKeyPattern.MatchString(s.Key)
+}
+
 func (s Sort) SQL() string {
 	return fmt.Sprintf("%s %s", s.Key, s.Order)
 }
@@ -160,18 +170,16 @@ func (s Sort) MongoDB() bson.E {
 }
 
 func (ss Sorts) SQL() qm.QueryMod {
-	if len(ss) > 0 {
-		var clause string
-		for i, s := range ss {
-			if i == 0 {
-				clause = s.SQL()
-			} else {
-				clause = fmt.Sprintf("%s, %s", clause, s.SQL())
-			}
+	clauses := []string{}
+	for _, s := range ss {
+		if s.isValid() {
+			clauses = append(clauses, s.SQL())
 		}
-		return qm.OrderBy(clause)
 	}
-	return nil
+	if len(clauses) == 0 {
+		return nil
+	}
+	return qm.OrderBy(strings.Join(clauses, ", "))
 }
 
 func (ss Sorts) MongoDB() bson.D {
