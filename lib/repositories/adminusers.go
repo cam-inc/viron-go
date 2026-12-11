@@ -37,6 +37,8 @@ type (
 		LikeEmail string
 		IDs       []uint
 		Emails    []string
+		// OldestFirst 作成日時の古い順（同時刻はID順）に並べる
+		OldestFirst bool
 		*options.FindOptions
 		*Paginate
 	}
@@ -104,6 +106,12 @@ func (c *AdminUserConditions) ConvertConditionMongoDB() *MongoConditions {
 	if paginator.Sort != nil {
 		c.FindOptions.Sort = paginator.Sort
 	}
+	if c.OldestFirst {
+		c.FindOptions.Sort = bson.D{
+			{Key: "createdAt", Value: 1},
+			{Key: "_id", Value: 1},
+		}
+	}
 
 	conditions.FindOptions = c.FindOptions
 
@@ -136,6 +144,9 @@ func (c *AdminUserConditions) ConvertConditionMySQL() []qm.QueryMod {
 			emails = append(emails, e)
 		}
 		conditions = append(conditions, qm.WhereIn("email in ?", emails...))
+	}
+	if c.OldestFirst {
+		conditions = append(conditions, qm.OrderBy("createdAt asc, id asc"))
 	}
 
 	return conditions
