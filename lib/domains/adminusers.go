@@ -47,6 +47,10 @@ type (
 // CreateAdminUser adminUser insert
 func CreateAdminUser(ctx context.Context, payload *AdminUser, authType string) (*AdminUser, *errors.VironError) {
 
+	if err := validateRoleIDs(payload.RoleIDs); err != nil {
+		return nil, err
+	}
+
 	adminUser := &repositories.AdminUserEntity{}
 
 	switch authType {
@@ -222,6 +226,9 @@ func UpdateAdminUserByID(ctx context.Context, id string, payload *AdminUser) *er
 	user := FindByID(ctx, id)
 	if user == nil {
 		return errors.AdminUserNotfound
+	}
+	if err := validateRoleIDs(payload.RoleIDs); err != nil {
+		return err
 	}
 	repo := container.GetAdminUserRepository()
 

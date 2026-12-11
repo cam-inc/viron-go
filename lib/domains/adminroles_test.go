@@ -188,3 +188,52 @@ func TestRemoveAdminRoleOne(t *testing.T) {
 		assert.Empty(t, listPolicies("unused"))
 	})
 }
+
+func TestValidateRoleIDs(t *testing.T) {
+	setUpRole()
+
+	tests := []struct {
+		Title   string
+		RoleIDs []string
+		Err     *errors.VironError
+	}{
+		{Title: "ロールを指定しない場合はOK", RoleIDs: nil, Err: nil},
+		{Title: "存在するロールはOK", RoleIDs: []string{"admin", "viewer"}, Err: nil},
+		{Title: "superはOK", RoleIDs: []string{constant.ADMIN_ROLE_SUPER}, Err: nil},
+		{Title: "存在しないロールはNG", RoleIDs: []string{"notexist"}, Err: errors.InvalidRoleID},
+		{Title: "存在しないロールが含まれていればNG", RoleIDs: []string{"admin", "notexist"}, Err: errors.InvalidRoleID},
+		{Title: "使えない文字を含むロールはNG", RoleIDs: []string{"viewer\ng, alice, super"}, Err: errors.InvalidRoleID},
+		{Title: "空文字のロールはNG", RoleIDs: []string{""}, Err: errors.InvalidRoleID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.Title, func(t *testing.T) {
+			assert.Equal(t, tt.Err, validateRoleIDs(tt.RoleIDs))
+		})
+	}
+}
+
+func TestValidateSuperRoleChange(t *testing.T) {
+	setUpRole()
+
+	tests := []struct {
+		Title           string
+		OperatorRoleIDs []string
+		UserID          string
+		RoleIDs         []string
+		Err             *errors.VironError
+	}{
+		{Title: "superはsuperを付けられる", OperatorRoleIDs: []string{constant.ADMIN_ROLE_SUPER}, UserID: "alice", RoleIDs: []string{constant.ADMIN_ROLE_SUPER}, Err: nil},
+		{Title: "superはsuperを外せる", OperatorRoleIDs: []string{constant.ADMIN_ROLE_SUPER}, UserID: "dave", RoleIDs: []string{"viewer"}, Err: nil},
+		{Title: "super以外はsuperを付けられない", OperatorRoleIDs: []string{"admin"}, UserID: "alice", RoleIDs: []string{constant.ADMIN_ROLE_SUPER}, Err: errors.Forbidden},
+		{Title: "super以外は自分にsuperを付けられない", OperatorRoleIDs: []string{"admin"}, UserID: "alice", RoleIDs: []string{"admin", constant.ADMIN_ROLE_SUPER}, Err: errors.Forbidden},
+		{Title: "super以外はsuperを外せない", OperatorRoleIDs: []string{"admin"}, UserID: "dave", RoleIDs: []string{"viewer"}, Err: errors.Forbidden},
+		{Title: "super以外でもsuperを残したまま他のロールは変えられる", OperatorRoleIDs: []string{"admin"}, UserID: "dave", RoleIDs: []string{constant.ADMIN_ROLE_SUPER, "viewer"}, Err: nil},
+		{Title: "super以外でもsuper以外のロールは変えられる", OperatorRoleIDs: []string{"admin"}, UserID: "alice", RoleIDs: []string{"editor"}, Err: nil},
+		{Title: "ロールを更新しない場合はOK", OperatorRoleIDs: []string{"admin"}, UserID: "dave", RoleIDs: nil, Err: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.Title, func(t *testing.T) {
+			assert.Equal(t, tt.Err, ValidateSuperRoleChange(tt.OperatorRoleIDs, tt.UserID, tt.RoleIDs))
+		})
+	}
+}

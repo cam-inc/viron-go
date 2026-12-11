@@ -12,6 +12,7 @@ import (
 	"github.com/cam-inc/viron-go/lib/helpers"
 
 	"github.com/cam-inc/viron-go/lib/domains"
+	"github.com/cam-inc/viron-go/lib/errors"
 
 	externalRef0 "github.com/cam-inc/viron-go/lib/routes/components"
 )
@@ -95,6 +96,16 @@ func (a *adminuser) UpdateVironAdminUser(w http.ResponseWriter, r *http.Request,
 	}
 	if payload.RoleIds != nil {
 		user.RoleIDs = *payload.RoleIds
+	}
+
+	operator, ok := r.Context().Value(constant.CTX_KEY_ADMINUSER).(*domains.AdminUser)
+	if !ok || operator == nil {
+		helpers.SendError(w, errors.AdminUserNotfound.StatusCode(), errors.AdminUserNotfound)
+		return
+	}
+	if err := domains.ValidateSuperRoleChange(operator.RoleIDs, string(id), user.RoleIDs); err != nil {
+		helpers.SendError(w, err.StatusCode(), err)
+		return
 	}
 
 	log.Debugf("payload %+v", payload)

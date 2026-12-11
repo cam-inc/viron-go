@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	sqladapter "github.com/Blank-Xu/sql-adapter"
@@ -220,6 +221,35 @@ func updateRolesForUser(userID string, roleIDs []string) {
 		AddRoleForUser(userID, roleID)
 	}
 
+}
+
+// validateRoleIDs ユーザーに割り当てるロールが存在するか確認する
+func validateRoleIDs(roleIDs []string) *errors.VironError {
+	for _, roleID := range roleIDs {
+		if roleID == constant.ADMIN_ROLE_SUPER {
+			continue
+		}
+		if containsInvalidCharacters(roleID) || len(listPolicies(roleID)) == 0 {
+			return errors.InvalidRoleID
+		}
+	}
+	return nil
+}
+
+// ValidateSuperRoleChange superロールを持たないユーザーが、superロールを付けたり外したりしていないか確認する
+func ValidateSuperRoleChange(operatorRoleIDs []string, userID string, roleIDs []string) *errors.VironError {
+	// ロールを更新しない場合と、superロールを持つユーザーの場合は確認しない
+	if len(roleIDs) == 0 || slices.Contains(operatorRoleIDs, constant.ADMIN_ROLE_SUPER) {
+		return nil
+	}
+	currentRoleIDs, err := casbinInstance.GetRolesForUser(userID)
+	if err != nil {
+		return errors.Initialize(http.StatusInternalServerError, fmt.Sprintf("GetRolesForUser %+v", err))
+	}
+	if slices.Contains(roleIDs, constant.ADMIN_ROLE_SUPER) != slices.Contains(currentRoleIDs, constant.ADMIN_ROLE_SUPER) {
+		return errors.Forbidden
+	}
+	return nil
 }
 
 // RevekeRoleForUser ユーザーからロールを剥奪する
