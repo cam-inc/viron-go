@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/cam-inc/viron-go/lib/constant"
 	"github.com/cam-inc/viron-go/lib/errors"
 	"github.com/stretchr/testify/assert"
 )
@@ -155,4 +156,35 @@ func TestValidateRoleAndPermissions(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRemoveAdminRoleOne(t *testing.T) {
+	setUpRole()
+
+	t.Run("superロールは削除できない", func(t *testing.T) {
+		assert.Equal(t, errors.UnableToDeleteRole, RemoveAdminRoleOne(constant.ADMIN_ROLE_SUPER))
+		assert.Equal(t, []string{constant.ADMIN_ROLE_SUPER}, listRoles("dave"))
+	})
+
+	t.Run("viewerロールは削除できない", func(t *testing.T) {
+		assert.Equal(t, errors.UnableToDeleteRole, RemoveAdminRoleOne(constant.ADMIN_ROLE_VIEWER))
+		assert.Equal(t, []string{constant.ADMIN_ROLE_VIEWER}, listRoles("bob"))
+		assert.NotEmpty(t, listPolicies(constant.ADMIN_ROLE_VIEWER))
+	})
+
+	t.Run("ユーザーに割り当てられているロールは削除できない", func(t *testing.T) {
+		assert.Equal(t, errors.UnableToDeleteRole, RemoveAdminRoleOne("editor"))
+		assert.Equal(t, []string{"editor"}, listRoles("carol"))
+		assert.NotEmpty(t, listPolicies("editor"))
+	})
+
+	t.Run("ユーザーに割り当てられていないロールは削除できる", func(t *testing.T) {
+		assert.Nil(t, CreatePermissionsForRole("unused", []*AdminRolePermission{
+			{ResourceID: "data3", Permission: "read"},
+		}))
+		assert.NotEmpty(t, listPolicies("unused"))
+
+		assert.Nil(t, RemoveAdminRoleOne("unused"))
+		assert.Empty(t, listPolicies("unused"))
+	})
 }

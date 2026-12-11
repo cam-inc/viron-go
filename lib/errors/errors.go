@@ -47,6 +47,7 @@ var (
 	RoleIdAlreadyExists       = Initialize(400, "The role-id is already exists.")
 	SigninFailed              = Initialize(400, "Signin failed")
 	AdminRoleExists           = Initialize(400, "The role-id is already exists.")
+	UnableToDeleteRole        = Initialize(400, "Unable to Delete Role.")
 	UnAuthorized              = Initialize(401, "Unauthorized")
 	OasUndefined              = Initialize(404, "OAS is undefined")
 	OasValidationFailure      = Initialize(500, "OAS validation failure.")

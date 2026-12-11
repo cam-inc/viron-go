@@ -460,6 +460,18 @@ func CreateAdminRoleOne(role *AdminRole) (*AdminRole, *errors.VironError) {
 
 // RemoveAdminRoleOne IDで1件削除
 func RemoveAdminRoleOne(roleID string) *errors.VironError {
+	// 組み込みロールは削除できない
+	if roleID == constant.ADMIN_ROLE_SUPER || roleID == constant.ADMIN_ROLE_VIEWER {
+		return errors.UnableToDeleteRole
+	}
+	// ユーザーに割り当てられているロールは削除できない
+	userIDs, err := casbinInstance.GetUsersForRole(roleID)
+	if err != nil {
+		return errors.Initialize(http.StatusInternalServerError, fmt.Sprintf("GetUsersForRole %+v", err))
+	}
+	if len(userIDs) > 0 {
+		return errors.UnableToDeleteRole
+	}
 	if ok, err := removeRole(roleID); !ok {
 		return errors.Initialize(http.StatusInternalServerError, fmt.Sprintf("removeRole %+v", err))
 	}
