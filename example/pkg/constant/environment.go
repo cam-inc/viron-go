@@ -24,4 +24,5 @@ const (
 	EMAIL_JWT_ISSUER            = "EMAIL_JWT_ISSUER"
 	EMAIL_JWT_AUDIENCE          = "EMAIL_JWT_AUDIENCE"
 	MULTIPLE_AUTH_USER          = "MULTIPLE_AUTH_USER"
+	DEBUG                       = "DEBUG"
 )

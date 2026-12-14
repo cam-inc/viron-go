@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"os"
 
 	"github.com/volatiletech/sqlboiler/v4/boil"
 
@@ -30,7 +31,8 @@ func NewMySQL(config *config.MySQL) *sql.DB {
 		log.Debug("MySQL connect success")
 	}
 
-	boil.DebugMode = true
+	// SQLのデバッグ出力にはバインドした値も含まれるため、DEBUGを設定したときだけ有効にする
+	boil.DebugMode = os.Getenv(constant.DEBUG) != ""
 
 	return db
 }
